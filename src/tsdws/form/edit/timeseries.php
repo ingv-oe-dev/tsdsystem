@@ -116,10 +116,10 @@
                 mySchema.properties.id.options = {
                     "hidden": true
                 }
+                delete mySchema.properties.column_changes;
             } else {
                 mySchema.required.push("id");
-                // disable columns editing on PATCH (coupled with line 151)
-                mySchema.required.push("columns");
+                delete mySchema.properties.columns;
             }
         }
 
@@ -135,6 +135,7 @@
                         if (starting_value.data && starting_value.data[0] && starting_value.data[0]["mapping"] && starting_value.data[0]["mapping"]["channel_id"]) {
                             starting_value.data[0]["mapping"]["channel_id"] = starting_value.data[0]["mapping"]["channel_id"].filter(item => item !== null)
                         }
+                        delete starting_value.data[0].columns;
                         initializeEditor(starting_value.data[0]);
                     },
                     "error": function(jqXHR) {
@@ -208,9 +209,7 @@
                     $(document.getElementById("root[mapping][channel_list]")).prop('disabled', disabled);
                 });
 
-                // disable columns editing on PATCH
                 if (method == "PATCH") {
-					editor.getEditor('root.columns').disable();
 					editor.getEditor('root.schema').disable();
 					editor.getEditor('root.name').disable();
                     editor.getEditor('root.with_tz').disable();
@@ -232,6 +231,16 @@
                 // force deleting of old mappings
                 if (toPost["mapping"]) {
                     toPost["mapping"]["force"] = true;
+                }
+
+                if (method == "PATCH") {
+                    const changes = toPost.column_changes || {};
+                    changes.rename = Array.isArray(changes.rename) ? changes.rename : [];
+                    changes.drop = Array.isArray(changes.drop) ? changes.drop : [];
+                    toPost.column_changes = changes;
+                    if (changes.drop.length && !confirm("Rimuovere " + changes.drop.join(", ") + "? Tutti i valori storici di queste colonne saranno eliminati.")) {
+                        return;
+                    }
                 }
 
                 // PATCH if id is indicated, else POST

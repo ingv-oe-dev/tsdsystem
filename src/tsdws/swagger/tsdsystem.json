@@ -13,7 +13,7 @@
             "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
         }
     },
-    "basePath": "/tsdws",
+    "basePath": "/github/tsdsystem/src/tsdws",
     "tags": [{
         "name": "token",
         "description": "Generation of authorization JWT tokens"
@@ -6681,9 +6681,45 @@
         },
         "Timeseries_patch": {
             "type": "object",
-            "required": ["schema", "name"],
+            "required": ["id"],
             "additionalProperties": false,
             "properties": {
+                "id": {
+                    "title": "Timeseries ID",
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "column_changes": {
+                    "title": "Column changes",
+                    "description": "Explicit add, rename and drop operations. Dropping a column permanently removes its historical values.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "add": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/Column_def"
+                            }
+                        },
+                        "rename": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": ["from", "to"],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "from": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"},
+                                    "to": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"}
+                                }
+                            }
+                        },
+                        "drop": {
+                            "type": "array",
+                            "uniqueItems": true,
+                            "items": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"}
+                        }
+                    }
+                },
                 "metadata": {
                     "title": "Metadata",
                     "description": "Metadata for the timeseries",

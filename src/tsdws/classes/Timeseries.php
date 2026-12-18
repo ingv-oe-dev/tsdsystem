@@ -379,6 +379,160 @@ Class Timeseries extends QueryManager {
 	// ====================================================================//
 	// *********************** TIMESERIES UPDATE **************************//
 	// ====================================================================//
+	private function quoteColumnIdentifier($identifier) {
+		if (!is_string($identifier) or !preg_match('/^[a-z_][a-z0-9_]{0,62}$/', $identifier)) {
+			throw new Exception("Invalid measurement column name");
+		}
+		return '"' . $identifier . '"';
+	}
+
+	private function applyColumnChanges($input, $requested) {
+		$hasColumnChanges = array_key_exists("column_changes", $input);
+		if (!$hasColumnChanges and !array_key_exists("metadata", $input)) return array(null, 0);
+
+		$currentColumns = $this->getColumnList($requested["id"], true);
+		if (!is_array($currentColumns)) $currentColumns = array();
+		$currentByName = array();
+		foreach ($currentColumns as $column) {
+			$currentByName[strtolower($column["name"])] = $column;
+		}
+
+		$columnChanges = array_key_exists("column_changes", $input) ? $input["column_changes"] : array();
+		$renames = isset($columnChanges["rename"]) ? $columnChanges["rename"] : array();
+		$drops = isset($columnChanges["drop"]) ? $columnChanges["drop"] : array();
+		$additions = isset($columnChanges["add"]) ? $columnChanges["add"] : array();
+		$addByName = array();
+		foreach ($additions as $column) {
+			if (!is_array($column) or !isset($column["name"]) or !isset($column["type"])) {
+				throw new Exception("Each added column must contain name and type");
+			}
+			$nameKey = strtolower($column["name"]);
+			$this->quoteColumnIdentifier($nameKey);
+			if ($nameKey === $this->TIME_COLUMN_NAME or isset($addByName[$nameKey]) or isset($currentByName[$nameKey])) {
+				throw new Exception("Added column names must be unique and must not already exist. Input: '$nameKey', AddByName: '" . implode(", ", array_keys($addByName)) . "', CurrentByName: '" . implode(", ", array_keys($currentByName)) . "'");
+			}
+			if (!in_array(strtolower($column["type"]), array("boolean", "smallint", "integer", "double precision", "text"), true)) {
+				throw new Exception("Unsupported measurement column type");
+			}
+			$addByName[$nameKey] = $column;
+		}
+
+		$dropNames = array();
+		foreach ($drops as $drop) {
+			$drop = strtolower($drop);
+			$this->quoteColumnIdentifier($drop);
+			if ($drop === $this->TIME_COLUMN_NAME or !isset($currentByName[$drop]) or isset($dropNames[$drop])) {
+				throw new Exception("Invalid or conflicting column drop");
+			}
+			$dropNames[$drop] = true;
+		}
+
+		$renameFrom = array();
+		$renameTo = array();
+		foreach ($renames as $rename) {
+			if (!is_array($rename) or !isset($rename["from"]) or !isset($rename["to"])) {
+				throw new Exception("Each rename operation must contain from and to");
+			}
+			$from = strtolower($rename["from"]);
+			$to = strtolower($rename["to"]);
+			$this->quoteColumnIdentifier($from);
+			$this->quoteColumnIdentifier($to);
+			if ($from === $this->TIME_COLUMN_NAME or $to === $this->TIME_COLUMN_NAME or $from === $to or isset($renameFrom[$from]) or isset($renameTo[$to])) {
+				throw new Exception("Invalid or conflicting column rename");
+			}
+			if (!isset($currentByName[$from]) or isset($dropNames[$from]) or isset($addByName[$to])) {
+				throw new Exception("Rename source must exist and cannot also be dropped or added");
+			}
+			if (isset($currentByName[$to]) and !isset($dropNames[$to])) {
+				throw new Exception("Rename destination already exists");
+			}
+			if (isset($renameTo[$from])) {
+				throw new Exception("Chained or cyclic column renames are not supported in one request");
+			}
+			$renameFrom[$from] = $to;
+			$renameTo[$to] = $from;
+		}
+		foreach ($renameTo as $to => $from) {
+			if (isset($currentByName[$to]) and isset($renameFrom[$to])) {
+				throw new Exception("Chained or cyclic column renames are not supported in one request");
+			}
+		}
+
+		$ddlCount = count($dropNames) + count($renameFrom) + count($addByName);
+		$tableName = $this->quoteColumnIdentifier($requested["schema"]) . "." . $this->quoteColumnIdentifier($requested["name"]);
+		if ($ddlCount > 0) {
+			$relation = $this->myConnection->prepare("SELECT table_type FROM information_schema.tables WHERE table_schema = :schema AND table_name = :name");
+			$relation->execute(array(":schema" => $requested["schema"], ":name" => $requested["name"]));
+			if ($relation->fetchColumn() !== "BASE TABLE") {
+				throw new Exception("Column editing is supported only for tables");
+			}
+		}
+
+		foreach ($dropNames as $name => $_) {
+			$this->myConnection->exec("ALTER TABLE $tableName DROP COLUMN " . $this->quoteColumnIdentifier($name));
+		}
+		foreach ($renameFrom as $from => $to) {
+			$this->myConnection->exec("ALTER TABLE $tableName RENAME COLUMN " . $this->quoteColumnIdentifier($from) . " TO " . $this->quoteColumnIdentifier($to));
+		}
+		foreach ($addByName as $name => $column) {
+			$this->myConnection->exec("ALTER TABLE $tableName ADD COLUMN " . $this->quoteColumnIdentifier($name) . " " . strtolower($column["type"]));
+		}
+
+		$currentMetadata = json_decode($requested["metadata"], true);
+		if (!is_array($currentMetadata)) {
+			$currentMetadata = array();
+		}
+
+		$metadata = array_key_exists("metadata", $input) ? $input["metadata"] : $currentMetadata;
+		if (is_string($metadata)) {
+			$metadata = json_decode($metadata, true);
+		}
+		if (!is_array($metadata)) {
+			throw new Exception("Timeseries metadata must be a JSON object");
+		}
+
+		$oldMetadataColumns = array();
+		if (isset($currentMetadata["columns"])
+			&& is_array($currentMetadata["columns"])
+		) {
+			$oldMetadataColumns = $currentMetadata["columns"];
+		}
+
+		$metadataSourceColumns = array();
+		if (isset($metadata["columns"])
+			&& is_array($metadata["columns"])
+		) {
+			$metadataSourceColumns = $metadata["columns"];
+		} else {
+			$metadataSourceColumns = $oldMetadataColumns;
+		}
+
+		$metadataByName = array();
+		foreach ($metadataSourceColumns as $column) {
+			if (is_array($column)
+				&& isset($column["name"])
+				&& is_string($column["name"])
+			) {
+				$metadataByName[strtolower($column["name"])] = $column;
+			}
+		}
+		$metadataColumns = array();
+		foreach ($currentByName as $name => $physicalColumn) {
+			if (isset($dropNames[$name])) continue;
+			$targetName = isset($renameFrom[$name]) ? $renameFrom[$name] : $name;
+			$previous = isset($metadataByName[$name]) ? $metadataByName[$name] : array();
+			$metadataColumns[] = array_merge($previous, array("name" => $targetName, "type" => $physicalColumn["type"]));
+		}
+		foreach ($addByName as $name => $column) {
+			$previous = isset($metadataByName[$name]) ? $metadataByName[$name] : array();
+			$metadataColumns[] = array_merge($previous, $column, array("name" => $column["name"], "type" => strtolower($column["type"])));
+		}
+		$metadata["columns"] = $metadataColumns;
+		$metadataJSON = json_encode($metadata, JSON_NUMERIC_CHECK);
+		if ($metadataJSON === false) throw new Exception("Unable to encode timeseries metadata");
+
+		return array($metadataJSON, $ddlCount);
+	}
 
 	public function update($input) {
 
@@ -390,23 +544,26 @@ Class Timeseries extends QueryManager {
 
 		try {
 
-			// check if timeseries with input id exists
-			$requested = $this->getList(array(
-				"id" => $input["id"]
-			));
-			if (!$requested["status"] or count($requested["data"]) == 0) {
+			// Lock the registry row before reading columns so concurrent PATCH requests serialize.
+			$this->myConnection->beginTransaction();
+			$lookup = $this->myConnection->prepare("SELECT id, schema, name, metadata FROM " . $this->tablename . " WHERE id = :id AND remove_time IS NULL FOR UPDATE");
+			$lookup->execute(array(":id" => $input["id"]));
+			$requested = $lookup->fetch(PDO::FETCH_ASSOC);
+			if (!$requested) {
 				$response["status"] = false;
 				$response["rows"] = 0;
+				$this->myConnection->rollBack();
 				return $response;
 			}
 
-			// start transaction
-			$this->myConnection->beginTransaction();
+			list($metadataJSON, $columnRows) = $this->applyColumnChanges($input, $requested);
 
 			// update into timeseries table
 			$next_query = "UPDATE " . $this->tablename . " SET ";
-			if (isset($input["metadata"])) {
-				$next_query .= " metadata = '" . pg_escape_string(json_encode($input["metadata"], JSON_NUMERIC_CHECK)) . "', ";
+			$updateParams = array();
+			if (isset($metadataJSON)) {
+				$next_query .= " metadata = CAST(:metadata AS jsonb), ";
+				$updateParams[":metadata"] = $metadataJSON;
 			}
 			if (isset($input["public"])) {
 				$next_query .= " public = " . ($input["public"] ? "true" : "false") . ", ";
@@ -419,41 +576,44 @@ Class Timeseries extends QueryManager {
 			}
 			// (hidden for user interface) $input["update_stats"] -> update n_samples with an estimated number (COUNT(*) MAY BE TOO SLOW)
 			if (array_key_exists("update_stats", $input)) {
-				$next_query .= " (first_time, last_time) = (SELECT MIN(time), MAX(time) FROM " . strval($requested["data"][0]["schema"]) . "." . strval($requested["data"][0]["name"]) . "), ";
+				$next_query .= " (first_time, last_time) = (SELECT MIN(time), MAX(time) FROM " . strval($requested["schema"]) . "." . strval($requested["name"]) . "), ";
 				$next_query .= " n_samples = (
 						SELECT SUM(reltuples)::bigint 
 						FROM pg_class 
 						WHERE relname IN (
 							SELECT chunk_name
     						FROM timescaledb_information.chunks
-    						WHERE hypertable_schema =  '".$requested["data"][0]["schema"]."' AND hypertable_name = '".$requested["data"][0]["name"]."'
+							WHERE hypertable_schema =  '".$requested["schema"]."' AND hypertable_name = '".$requested["name"]."'
 						)
 					), ";
 			}
 			$next_query = rtrim($next_query, ", ");
-			$next_query .= " WHERE id = '" . $input["id"] . "'";
-			$stmt = $this->myConnection->prepare($next_query);
-			$stmt->execute();	
-			$response["rows"] = $stmt->rowCount();
+			if (substr($next_query, -4) === " SET") {
+				$response["rows"] = $columnRows;
+			} else {
+				$next_query .= " WHERE id = :id";
+				$updateParams[":id"] = $input["id"];
+				$stmt = $this->myConnection->prepare($next_query);
+				$stmt->execute($updateParams);
+				$response["rows"] = $columnRows + $stmt->rowCount();
+			}
 
 			if (isset($input["sampling"])) {
 				//update into timeseries table
-				$next_query = "UPDATE " . $this->tablename . " SET sampling = 
-					" . $input["sampling"] . " 
-					WHERE id = '" . $input["id"] . "'";
+				$next_query = "UPDATE " . $this->tablename . " SET sampling = :sampling WHERE id = :id";
 				$stmt = $this->myConnection->prepare($next_query);
-				$stmt->execute();	
+				$stmt->execute(array(":sampling" => $input["sampling"], ":id" => $input["id"]));
 				$response["rows"] = isset($response["rows"]) ? ($response["rows"] + $stmt->rowCount()) : $stmt->rowCount();
 
 				// check if MATERIALIZED VIEW
-				$next_query = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema LIKE LOWER('" . $requested["data"][0]["schema"] . "') AND table_name LIKE LOWER('" . $requested["data"][0]["name"] . "') AND UPPER(table_type) LIKE 'VIEW'";
+				$next_query = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema LIKE LOWER('" . $requested["schema"] . "') AND table_name LIKE LOWER('" . $requested["name"] . "') AND UPPER(table_type) LIKE 'VIEW'";
 				$sqlResult = $this->myConnection->query($next_query);
 				$view_exists = $sqlResult->fetchColumn();
 				
 				if ($view_exists < 1) {
 					// calculate chunk_time_interval
 					$chunk_time_interval = $this->getChunkTimeInterval($input);
-					$next_query = "SELECT set_chunk_time_interval('" . $requested["data"][0]["schema"] . "." . $requested["data"][0]["name"] . "', " . $chunk_time_interval . ");";
+					$next_query = "SELECT set_chunk_time_interval('" . $requested["schema"] . "." . $requested["name"] . "', " . $chunk_time_interval . ");";
 					//echo $next_query;
 					$stmt = $this->myConnection->prepare($next_query);
 					$stmt->execute();
@@ -475,7 +635,7 @@ Class Timeseries extends QueryManager {
 		catch (Exception $e){
 			
 			// rollback
-			$this->myConnection->rollback();
+			if ($this->myConnection->inTransaction()) $this->myConnection->rollBack();
 
 			return array(
 				"status" => false,
