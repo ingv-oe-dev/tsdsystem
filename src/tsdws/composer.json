@@ -1,0 +1,16 @@
+{
+    "name": "ingv-oe-dev/tsdsystem-web",
+    "description": "TSDSystem PHP web application dependencies",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "phpmailer/phpmailer": "^7.1"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.2.0"
+        }
+    }
+}
