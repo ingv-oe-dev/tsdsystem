@@ -44,6 +44,27 @@ TABLESPACE pg_default;
 
 --------------------------------------------------------------------------------------
 --------------------------------------------------------------------------------------
+-- Table: tsd_pnet.subnets
+
+-- DROP TABLE IF EXISTS tsd_pnet.subnets;
+
+CREATE TABLE IF NOT EXISTS tsd_pnet.subnets
+(
+    id SERIAL NOT NULL,
+    name character varying(255) COLLATE pg_catalog."default" NOT NULL,
+    additional_info jsonb,
+	create_time timestamp without time zone DEFAULT (now() AT TIME ZONE 'utc'::text),
+    update_time timestamp without time zone,
+    remove_time timestamp without time zone,
+    create_user integer,
+    update_user integer,
+    remove_user integer,
+    CONSTRAINT subnets_pkey PRIMARY KEY (id)
+)
+
+TABLESPACE pg_default;
+--------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------
 -- Table: tsd_pnet.stations
 
 -- DROP TABLE IF EXISTS tsd_pnet.stations;

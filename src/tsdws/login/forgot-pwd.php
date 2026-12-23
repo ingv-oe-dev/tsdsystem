@@ -28,14 +28,18 @@
   <header>
     <style>
       #intro {
-		  background-image: url(/tsdws/login/ingv.jpeg);
-        height: 100vh;
+        background-image: url(./INGV_LOGO_TONDO_NERO.png);
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: auto 100vh;
+        min-height: 100vh;
+        min-height: 100dvh;
       }
     </style>
 
     <!-- Background image -->
     <div id="intro" class="bg-image shadow-2-strong">
-      <div class="mask d-flex align-items-center h-100" style="background-color: rgba(0, 0, 0, 0.8);">
+      <div class="mask d-flex align-items-center h-100" style="background-color: rgba(0, 0, 0, 0.9);">
         <div class="container">
           <div class="row justify-content-center">
             <div class="col-xl-5 col-md-8" id='app'>

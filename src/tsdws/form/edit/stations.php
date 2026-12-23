@@ -111,42 +111,56 @@
                         fillEnumNet(response.data, "net_id");
                         // get list of sites
                         $.ajax({
-                            "url": "../../sites",
+                            "url": "../../subnets",
                             "data": {
                                 "sort_by": "name"
                             },
                             "success": function(response) {
-                                fillEnum(response.data, "site_id");
-                                sites = response.data;
-                                // load station data if station_id is defined
-                                if (id) {
-                                    $.ajax({
-                                        "url": route,
-                                        "data": {
-                                            "id": id
-                                        },
-                                        "success": function(starting_value) {
-                                            if (starting_value.data.length > 1) {
-                                                $('#server_response span.mymessage').html("<b>" + starting_value.records + "</b> records retrieved with id = <b>" + id + "</b> and name = <b>" + starting_value.data[0].name + "</b>. You have to check if its <u>current</u> associated <i>Sensors</i> have different '<i>sensortypes</i>' and/or '<i>start/end_datetime</i>'");
-                                                $('#server_response').addClass("alert-danger show");
-                                            } else {
-                                                // set the default starting value (JSON) with data of station with selected id 
-                                                default_starting_value = preprocessData(starting_value.data[0]);
-                                                // update schema and start editor
-                                                mySchema.properties.net_id.default = starting_value.data[0].net_id;
-                                                mySchema.properties.site_id.default = starting_value.data[0].site_id;
-                                                startEditor();
-                                            }
-                                        },
-                                        "error": function(jqXHR) {
-                                            $('#server_response span.mymessage').html(jqXHR.responseJSON.error);
-                                            $('#server_response').addClass("alert-danger show");
+                                fillEnumSubnet(response.data);
+                                // get list of sites
+                                $.ajax({
+                                    "url": "../../sites",
+                                    "data": {
+                                        "sort_by": "name"
+                                    },
+                                    "success": function(response) {
+                                        fillEnum(response.data, "site_id");
+                                        sites = response.data;
+                                        // load station data if station_id is defined
+                                        if (id) {
+                                            $.ajax({
+                                                "url": route,
+                                                "data": {
+                                                    "id": id
+                                                },
+                                                "success": function(starting_value) {
+                                                    if (starting_value.data.length > 1) {
+                                                        $('#server_response span.mymessage').html("<b>" + starting_value.records + "</b> records retrieved with id = <b>" + id + "</b> and name = <b>" + starting_value.data[0].name + "</b>. You have to check if its <u>current</u> associated <i>Sensors</i> have different '<i>sensortypes</i>' and/or '<i>start/end_datetime</i>'");
+                                                        $('#server_response').addClass("alert-danger show");
+                                                    } else {
+                                                        // set the default starting value (JSON) with data of station with selected id 
+                                                        default_starting_value = preprocessData(starting_value.data[0]);
+                                                        // update schema and start editor
+                                                        mySchema.properties.net_id.default = starting_value.data[0].net_id;
+                                                        mySchema.properties.site_id.default = starting_value.data[0].site_id;
+                                                        startEditor();
+                                                    }
+                                                },
+                                                "error": function(jqXHR) {
+                                                    $('#server_response span.mymessage').html(jqXHR.responseJSON.error);
+                                                    $('#server_response').addClass("alert-danger show");
+                                                }
+                                            });
+                                        } else {
+                                            // start editor
+                                            startEditor();
                                         }
-                                    });
-                                } else {
-                                    // start editor
-                                    startEditor();
-                                }
+                                    },
+                                    "error": function(jqXHR) {
+                                        $('#server_response span.mymessage').html(jqXHR.responseJSON.error);
+                                        $('#server_response').addClass("alert-danger show");
+                                    }
+                                });
                             },
                             "error": function(jqXHR) {
                                 $('#server_response span.mymessage').html(jqXHR.responseJSON.error);
@@ -356,6 +370,17 @@
             }
             mySchema.properties[propertyKey].enum = custom_enum;
             mySchema.properties[propertyKey].options.enum_titles = custom_enum_titles;
+        }
+
+        function fillEnumSubnet(data) {
+           // console.log(data);
+            var custom_enum = new Array();
+            var custom_enum_titles = new Array();
+            custom_enum.push(null);
+            for (var i=0; i<data.length; i++) {
+                custom_enum.push(data[i].name);
+            }
+            mySchema.properties["additional_info"].properties["subnet"].enum = custom_enum;
         }
 
         // dispatch event if loaded from a parent frame

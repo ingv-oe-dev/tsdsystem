@@ -51,12 +51,47 @@
         },
         "columns": {
             "title": "Columns",
-            "description": "List of all the measurements of the timeseries. **Not available for patch. It will be ignored on patch. It will be used only on new registrations**",
+            "description": "Measurement columns to create during registration. PATCH uses column_changes for all column operations.",
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
             "items": {
                 "$ref": "#/$defs/Column_def"
+            }
+        },
+        "column_changes": {
+            "title": "Column changes",
+            "description": "Explicit PATCH operations for measurement columns. Dropping a column permanently removes its historical values.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "add": {
+                    "title": "Columns to add",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Column_def"
+                    }
+                },
+                "rename": {
+                    "title": "Rename columns",
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["from", "to"],
+                        "additionalProperties": false,
+                        "properties": {
+                            "from": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"},
+                            "to": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"}
+                        }
+                    }
+                },
+                "drop": {
+                    "title": "Drop columns",
+                    "description": "Dropping permanently removes all historical values for these columns.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"}
+                }
             }
         },
         "mapping": {
@@ -118,7 +153,7 @@
                 },
                 "columns": {
                     "title": "Columns",
-                    "description": "List of all the measurements of the timeseries",
+                    "description": "Managed from the measurement columns list",
                     "type": "array",
                     "minItems": 1,
                     "uniqueItems": true,
@@ -129,7 +164,8 @@
                         "disable_array_add": true,
                         "disable_array_delete": true,
                         "disable_array_reorder": true
-                    }
+                    },
+                    "readOnly": true
                 }
             },
             "additionalProperties": true
@@ -195,9 +231,9 @@
                     "type": "string",
                     "minLength": 1,
                     "default": "double precision",
-                    "enum": ["smallint", "integer", "double precision"],
+                    "enum": ["boolean", "smallint", "integer", "double precision", "text"],
                     "options": {
-                        "enum_titles": ["smallint (2 bytes)", "integer (4 bytes)", "double precision (8 bytes)"]
+                        "enum_titles": ["boolean (1 byte)", "smallint (2 bytes)", "integer (4 bytes)", "double precision (8 bytes)", "text (varying - minimum 4 bytes)"]
                     },
                     "readOnly": true
                 },

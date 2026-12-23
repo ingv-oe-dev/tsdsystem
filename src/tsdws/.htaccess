@@ -31,6 +31,9 @@ RewriteRule ^nets(/)?$ routes/nets.php [NC]
 RewriteRule ^nets/([0-9]+)(/)?$ routes/nets.php?id=$1 [NC,QSA]
 RewriteRule ^nets/([0-9]+)/stations(/)?$ stations/?net_id=$1 [NC,QSA]
 
+RewriteRule ^subnets(/)?$ routes/subnets.php [NC]
+RewriteRule ^subnets/([0-9]+)(/)?$ routes/subnets.php?id=$1 [NC,QSA]
+
 RewriteRule ^stations(/)?$ routes/stations.php [NC]
 RewriteRule ^stations/([0-9]+)(/)?$ routes/stations.php?id=$1 [NC,QSA]
 RewriteRule ^stations/([0-9]+)/configs(/)?$ stations/configs/?station_id=$1 [NC,QSA]

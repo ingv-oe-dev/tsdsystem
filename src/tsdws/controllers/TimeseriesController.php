@@ -7,6 +7,7 @@ require_once("..".DIRECTORY_SEPARATOR."classes".DIRECTORY_SEPARATOR."Timeseries.
 Class TimeseriesController extends RESTController {
 	
 	public $column_types_array = array("boolean", "smallint", "integer", "double precision", "text"); // valid for all columns (except for the default "time" column, handled by the system)
+	public $max_column_name_length = 63;
 
 	public function __construct() {
 		
@@ -463,6 +464,81 @@ Class TimeseriesController extends RESTController {
 			$this->setInputError("Uncorrect input: 'sampling'[integer > 0] <in seconds>");
 			return false;
 		}
+		if (array_key_exists("columns", $input)) {
+			$this->setInputError("For PATCH, new columns must be provided in 'column_changes.add'");
+			return false;
+		}
+		if (array_key_exists("column_changes", $input)) {
+			$column_changes = $input["column_changes"];
+			if (!is_array($column_changes) or count(array_diff(array_keys($column_changes), array("add", "rename", "drop"))) > 0) {
+				$this->setInputError("'column_changes' supports only 'add', 'rename' and 'drop'");
+				return false;
+			}
+			if (array_key_exists("add", $column_changes)) {
+				if (!is_array($column_changes["add"])) {
+					$this->setInputError("'column_changes.add' must be an array");
+					return false;
+				}
+				// check for column_changes.add format
+				for($i=0; $i<count($column_changes["add"]); $i++) {
+					// check if column_changes.add is an array
+					if(!is_array($column_changes["add"][$i])) {
+						$this->setInputError("Uncorrect input: element #$i of 'column_changes.add' is not an array");
+						return false;
+					}
+					// check if 'name' is defined in the column item
+					if(!array_key_exists("name", $column_changes["add"][$i])) {
+						$this->setInputError("Uncorrect input: property 'name' for the element #$i of 'column_changes.add' is not defined");
+						return false;
+					}
+					// check if 'name' is a secure string for db
+					if (!$this->verifySecureDBString($column_changes["add"][$i]["name"])) {
+						$this->setInputError("Uncorrect input: property 'name' for the element #$i of 'column_changes.add'. Accept only lowercase letters followed by numbers and underscore. Regular expression: $this->SECURE_DB_STRING_REGEX");
+						return false;
+					}
+					// force column_changes.add name to lowercase
+					$column_changes["add"][$i]["name"] = strtolower($column_changes["add"][$i]["name"]); 
+
+					// check if 'type' is defined in the column item
+					if(array_key_exists("type", $column_changes["add"][$i])) {
+						if (!in_array(strtolower($column_changes["add"][$i]["type"]), $this->column_types_array)) {
+							$this->setInputError("Uncorrect input: property 'type' for the element #$i of 'column_changes.add'. Must be a value in the following list: " . implode(", ", $this->column_types_array) . ". Your value = " . strval($column_changes["add"][$i]["type"]));
+							return false;
+						}
+					} else {
+						$column_changes["add"][$i]["type"] = "double precision";
+					}
+				}
+			}
+			if (array_key_exists("rename", $column_changes)) {
+				if (!is_array($column_changes["rename"])) {
+					$this->setInputError("'column_changes.rename' must be an array");
+					return false;
+				}
+				foreach ($column_changes["rename"] as $index => $rename) {
+					if (!is_array($rename) or !isset($rename["from"]) or !isset($rename["to"]) or !is_string($rename["from"]) or !is_string($rename["to"]) or strlen($rename["from"]) > $this->max_column_name_length or strlen($rename["to"]) > $this->max_column_name_length or !$this->verifySecureDBString($rename["from"]) or !$this->verifySecureDBString($rename["to"]) or strtolower($rename["from"]) === $this->obj->getTimeColumnName() or strtolower($rename["to"]) === $this->obj->getTimeColumnName() or strtolower($rename["from"]) === strtolower($rename["to"])) {
+						$this->setInputError("Each rename operation must contain valid 'from' and 'to' names");
+						return false;
+					}
+					$column_changes["rename"][$index]["from"] = strtolower($rename["from"]);
+					$column_changes["rename"][$index]["to"] = strtolower($rename["to"]);
+				}
+			}
+			if (array_key_exists("drop", $column_changes)) {
+				if (!is_array($column_changes["drop"])) {
+					$this->setInputError("'column_changes.drop' must be an array");
+					return false;
+				}
+				foreach ($column_changes["drop"] as $index => $name) {
+					if (!is_string($name) or strtolower($name) === $this->obj->getTimeColumnName()) {
+						$this->setInputError("Invalid column name in 'column_changes.drop' [$name] at index $index");
+						return false;
+					}
+					$column_changes["drop"][$index] = strtolower($name);
+				}
+			}
+			$input["column_changes"] = $column_changes;
+		}
 		// check mapping values
 		if (array_key_exists("mapping", $input) and !$this->check_mapping_values($input["mapping"])) {
 			return false;
@@ -496,7 +572,7 @@ Class TimeseriesController extends RESTController {
 				$this->setStatusCode(207);
 			}
 		} else {
-			if ($result["rows"] == 0) {
+			if (isset($result["rows"]) && $result["rows"] == 0) {
 				$this->setStatusCode(404);
 			} else {
 				$this->setStatusCode(409);

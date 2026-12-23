@@ -58,6 +58,7 @@
             "title": "Additional Info",
             "description": "Additional info",
             "type": "object",
+            "additionalProperties": true,
             "properties": {
                 "restrictedStatus": {
                     "title": "restrictedStatus",
@@ -65,6 +66,11 @@
                     "type": "string",
                     "enum": ["open", "closed", "partial"],
                     "default": "open"
+                },
+                "subnet": {
+                    "title": "Subnet",
+                    "type": ["string", "null"],
+                    "enum": []
                 }
             }
         },

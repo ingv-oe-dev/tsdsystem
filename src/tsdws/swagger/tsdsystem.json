@@ -13,7 +13,7 @@
             "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
         }
     },
-    "basePath": "/tsdws",
+    "basePath": "/github/tsdsystem/src/tsdws",
     "tags": [{
         "name": "token",
         "description": "Generation of authorization JWT tokens"
@@ -4651,6 +4651,236 @@
                 }]
             }
         },
+        "/subnets": {
+            "get": {
+                "tags": [
+                    "subnets"
+                ],
+                "summary": "Find subnets",
+                "description": "",
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [{
+                    "name": "id",
+                    "in": "query",
+                    "description": "Subnet unique identifier. You can pass multiple ids separated by comma",
+                    "type": "string"
+                }, {
+                    "name": "name",
+                    "in": "query",
+                    "description": "Subnet name",
+                    "type": "string"
+                }, {
+                    "name": "sort_by",
+                    "in": "query",
+                    "description": "How to sort result",
+                    "type": "string",
+                    "default": "name",
+                    "enum": ["id", "name"]
+                }],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "schema": {
+                            "$ref": "#/definitions/ApiResponseGet"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid status value"
+                    },
+                    "401": {
+                        "description": "Authorization not found"
+                    }
+                },
+                "security": [{
+                    "Bearer": []
+                }]
+            },
+            "post": {
+                "tags": [
+                    "subnets"
+                ],
+                "summary": "Register a subnet",
+                "description": "",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [{
+                    "in": "body",
+                    "name": "body",
+                    "description": "JSON object that needs to be passed as input",
+                    "required": true,
+                    "schema": {
+                        "$ref": "#/definitions/Subnet"
+                    }
+                }],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/ApiResponse"
+                        }
+                    },
+                    "207": {
+                        "description": "Already exists. No Rows inserted",
+                        "schema": {
+                            "$ref": "#/definitions/ApiResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request"
+                    },
+                    "401": {
+                        "description": "Authorization not found"
+                    },
+                    "409": {
+                        "description": "Operation failed"
+                    }
+                },
+                "security": [{
+                    "Bearer": []
+                }]
+            }
+        },
+        "/subnets/{id}": {
+            "get": {
+                "tags": [
+                    "subnets"
+                ],
+                "summary": "Info about a subnet by ID",
+                "description": "",
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [{
+                    "name": "id",
+                    "in": "path",
+                    "description": "Net ID",
+                    "type": "integer",
+                    "format": "int64"
+                }],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "params": {
+                                    "type": "object"
+                                },
+                                "data": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/ApiResponse"
+                                    }
+                                },
+                                "error": {
+                                    "type": "object"
+                                },
+                                "statusCode": {
+                                    "type": "integer",
+                                    "format": "int32"
+                                },
+                                "records": {
+                                    "type": "integer",
+                                    "format": "int32"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid status value"
+                    },
+                    "401": {
+                        "description": "Authorization not found"
+                    }
+                },
+                "security": [{
+                    "Bearer": []
+                }]
+            },
+            "patch": {
+                "tags": [
+                    "subnets"
+                ],
+                "summary": "Update subnet data by ID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [{
+                    "name": "id",
+                    "in": "path",
+                    "description": "Net ID",
+                    "type": "integer",
+                    "format": "int64"
+                }, {
+                    "in": "body",
+                    "name": "body",
+                    "description": "JSON object that needs to be passed as input",
+                    "required": true,
+                    "schema": {
+                        "$ref": "#/definitions/Net"
+                    }
+                }],
+                "responses": {
+                    "202": {
+                        "description": "Successful operation",
+                        "schema": {
+                            "$ref": "#/definitions/ApiResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid status value"
+                    },
+                    "401": {
+                        "description": "Authorization not found"
+                    }
+                },
+                "security": [{
+                    "Bearer": []
+                }]
+            },
+            "delete": {
+                "tags": [
+                    "subnets"
+                ],
+                "summary": "Delete a subnet by ID",
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [{
+                    "name": "id",
+                    "in": "path",
+                    "description": "Subnet ID",
+                    "type": "integer",
+                    "format": "int64"
+                }],
+                "responses": {
+                    "202": {
+                        "description": "Successful operation",
+                        "schema": {
+                            "$ref": "#/definitions/ApiResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid status value"
+                    },
+                    "401": {
+                        "description": "Authorization not found"
+                    }
+                },
+                "security": [{
+                    "Bearer": []
+                }]
+            }
+        },
         "/users": {
             "get": {
                 "tags": [
@@ -6451,9 +6681,45 @@
         },
         "Timeseries_patch": {
             "type": "object",
-            "required": ["schema", "name"],
+            "required": ["id"],
             "additionalProperties": false,
             "properties": {
+                "id": {
+                    "title": "Timeseries ID",
+                    "type": "string",
+                    "format": "uuid"
+                },
+                "column_changes": {
+                    "title": "Column changes",
+                    "description": "Explicit add, rename and drop operations. Dropping a column permanently removes its historical values.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "add": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/Column_def"
+                            }
+                        },
+                        "rename": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": ["from", "to"],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "from": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"},
+                                    "to": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"}
+                                }
+                            }
+                        },
+                        "drop": {
+                            "type": "array",
+                            "uniqueItems": true,
+                            "items": {"type": "string", "pattern": "^[a-z_]+[a-z0-9_]*$"}
+                        }
+                    }
+                },
                 "metadata": {
                     "title": "Metadata",
                     "description": "Metadata for the timeseries",
@@ -6999,6 +7265,22 @@
                     "description": "Name",
                     "type": "string",
                     "minLength": 1
+                }
+            }
+        },
+        "Subnet": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "title": "Name",
+                    "description": "Name",
+                    "type": "string",
+                    "minLength": 1
+                },
+                "additional_info": {
+                    "title": "Additional info",
+                    "type": "object",
+                    "additionalProperties": true
                 }
             }
         },
