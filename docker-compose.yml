@@ -25,6 +25,7 @@ services:
       ADMIN_PASSWORD: "${ADMIN_PASSWORD}"
       ADMIN_EMAIL: "${ADMIN_EMAIL}"
       ENV: "${ENV}"
+      COMPOSER_INSTALL_ON_START: "1"
       EPSG_DEGREE: "${EPSG_DEGREE}"
       EPSG_M: "${EPSG_M}"
       SMTP_HOST: "${SMTP_HOST}"
@@ -47,6 +48,7 @@ services:
     working_dir: /var/www/html/tsdws
     volumes:
       - ./src:/var/www/html
+      - tsd_vendor:/var/www/html/tsdws/vendor
   db:
     build:
       context: ./docker/timescale/
@@ -72,3 +74,4 @@ services:
       - "db_data:/home/postgres/pgdata/data"
 volumes:
   db_data:
+  tsd_vendor:

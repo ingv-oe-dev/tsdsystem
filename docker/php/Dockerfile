@@ -1,4 +1,8 @@
+FROM composer:2 AS composer
+
 FROM php:8.2.34-apache-trixie
+
+COPY --from=composer /usr/bin/composer /usr/bin/composer
 
 LABEL Maintainer="Mario Torrisi <mario.torrisi@ingv.it>, Fabrizio Pistagna <fabrizio.pistagna@ingv.it>"
 LABEL org.opencontainers.image.description="TSDSystem Web Application"

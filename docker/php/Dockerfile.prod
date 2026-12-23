@@ -1,4 +1,8 @@
+FROM composer:2 AS composer
+
 FROM php:8.2.34-apache-trixie
+
+COPY --from=composer /usr/bin/composer /usr/bin/composer
 
 LABEL Maintainer="Mario Torrisi <mario.torrisi@ingv.it>, Fabrizio Pistagna <fabrizio.pistagna@ingv.it>"
 LABEL org.opencontainers.image.description="TSDSystem Web Application"
@@ -19,6 +23,14 @@ RUN a2enmod rewrite
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY ./src/ /var/www/html/
+
+COPY ./src/tsdws/composer.json ./src/tsdws/composer.lock /var/www/html/tsdws/
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer install \
+	--working-dir=/var/www/html/tsdws \
+	--no-dev \
+	--prefer-dist \
+	--no-interaction \
+	--no-progress
 
 WORKDIR /var/www/html/tsdws
 

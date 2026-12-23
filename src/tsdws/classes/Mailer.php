@@ -43,8 +43,7 @@ Class Mailer {
     }
 
     public static function sendMailSingly_PHPMailer($addresses, $subject, $body, $isHTML=true, $filename=null) {
-        //includiamo la classe PHPMailer
-        require_once "PHPMailer/class.phpmailer.php";
+        require_once __DIR__ . '/../vendor/autoload.php';
     
         // inizializzo l'array degli indirizzi con valore sent = false
         for ($i=0; $i<count($addresses); $i++) {
@@ -55,8 +54,8 @@ Class Mailer {
         for ($i=0; $i<count($addresses); $i++) {
             try {
                 //istanziamo la classe
-                $mail = new PHPmailer();
-                $mail->IsSMTP();
+                $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+                $mail->isSMTP();
                 $mail->Host = getenv("SMTP_HOST");
                 $mail->Port = getenv("SMTP_PORT") ? intval(getenv("SMTP_PORT")) : 25;
                 if (intval(getenv("SMTP_AUTH")) == 1) {
@@ -75,24 +74,27 @@ Class Mailer {
                 }
                 $mail->From = getenv("SMTP_FROM_ADDRESS") ? getenv("SMTP_FROM_ADDRESS") : "mailbot-ufso@ct.ingv.it";
                 $mail->FromName = getenv("SMTP_FROM_NAME") ? getenv("SMTP_FROM_NAME") : "TSDSystem";
-                $mail->AddAddress($addresses[$i]["email"], $addresses[$i]["email"]);
+                $mail->addAddress($addresses[$i]["email"], $addresses[$i]["email"]);
                 $mail->Subject = $subject;
                 $mail->Body = $body;
-                $mail->IsHTML($isHTML);
+                $mail->isHTML($isHTML);
                 
                 //percorso all'allegato
                 if (isset($filename)) {
-                    $mail->AddAttachment($filename);
+                    $mail->addAttachment($filename);
                 }
-                if($mail->Send()){
+                if($mail->send()){
                     $addresses[$i]["sent"] = true;
                 } else {
                     $addresses[$i]["mailinfo"] = $mail->ErrorInfo;
                 }
-                $mail->SmtpClose();
+                $mail->smtpClose();
                 unset($mail);
             }
-            catch (Exception $e) {
+            catch (\PHPMailer\PHPMailer\Exception $e) {
+                $addresses[$i]["mailinfo"] = $e->getMessage();
+            }
+            catch (\Throwable $e) {
                 $addresses[$i]["mailinfo"] = $e->getMessage();
             }
         }
